@@ -13,22 +13,44 @@
     padding: 0 !important;
     border: none !important;
     border-radius: 0 !important;
+    outline: none !important;
+}
+
+#chrome-slideshow-container *,
+#chrome-slideshow-container *:focus,
+#chrome-slideshow-container *:active {
+    outline: none !important;
+    box-shadow: none !important;
 }
 
 .slideshow-display {
     flex: 1 !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
+    position: relative !important;
     overflow: hidden !important;
     background-color: #000 !important;
 }
 
 #slideshow-current-img {
+    position: absolute !important;
+    top: 50% !important;
+    left: 50% !important;
     max-width: 100% !important;
     max-height: 100% !important;
     object-fit: contain !important;
     transition: opacity 0.3s ease-in-out !important;
+}
+
+/* 非缩放模式下居中 */
+#slideshow-current-img:not(.panzoom-active) {
+    transform: translate(-50%, -50%) !important;
+}
+
+/* 缩放模式下由 panzoom 控制 transform */
+#slideshow-current-img.panzoom-active {
+    top: 0 !important;
+    left: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
 }
 
 /* 右上角计数器 */

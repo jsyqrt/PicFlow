@@ -4,9 +4,11 @@
     let allImages = [];
     let imageLinks = {}; // 图片src到链接的映射
     let imageSet = new Set(); // 用于去重
+    let blacklist = new Set(); // 黑名单
     let slideInterval = null;
     let slideshowActive = false;
     let imageObserver = null; // MutationObserver 实例
+    let panzoomInstance = null; // Panzoom 实例
     let settings = {
         interval: 3000,
         order: 'sequential'
@@ -57,9 +59,9 @@
         return true;
     });
 
-    // 检查图片是否有效（足够大）
+    // 检查图片是否有效（足够大且不在黑名单中）
     function isValidImage(img) {
-        return img.width > 50 && img.height > 50 && img.src && !imageSet.has(img.src);
+        return img.width > 50 && img.height > 50 && img.src && !imageSet.has(img.src) && !blacklist.has(img.src);
     }
 
     // 检查URL是否是图片资源
@@ -72,7 +74,7 @@
 
     // 添加新图片到幻灯片
     function addImageToSlideshow(src, link = null) {
-        if (!imageSet.has(src)) {
+        if (!imageSet.has(src) && !blacklist.has(src)) {
             imageSet.add(src);
             allImages.push(src);
             if (link) {
@@ -179,31 +181,42 @@
     }
 
     function startSlideshow() {
-        // 重置状态
-        allImages = [];
-        imageLinks = {};
-        imageSet.clear();
+        // 获取黑名单
+        chrome.storage.local.get(['picflowBlacklist'], function(data) {
+            blacklist = new Set(data.picflowBlacklist || []);
 
-        // 收集页面所有图片
-        collectImages();
+            // 重置状态
+            allImages = [];
+            imageLinks = {};
+            imageSet.clear();
 
-        if (allImages.length === 0) {
-            return;
-        }
+            // 收集页面所有图片
+            collectImages();
 
-        slideshowActive = true;
-        currentImageIndex = 0;
-        createSlideshowContainer();
-        showCurrentImage();
-        startAutoPlay();
+            if (allImages.length === 0) {
+                return;
+            }
 
-        // 开始监听新加载的图片
-        startImageObserver();
+            slideshowActive = true;
+            currentImageIndex = 0;
+            createSlideshowContainer();
+            showCurrentImage();
+            startAutoPlay();
+
+            // 开始监听新加载的图片
+            startImageObserver();
+        });
     }
 
     function stopSlideshow() {
         // 停止监听新图片
         stopImageObserver();
+
+        // 销毁 Panzoom 实例
+        if (panzoomInstance) {
+            panzoomInstance.dispose();
+            panzoomInstance = null;
+        }
 
         if (slideshowContainer) {
             slideshowContainer.remove();
@@ -250,6 +263,28 @@
         imgDisplay.className = 'slideshow-display';
         const imgElement = document.createElement('img');
         imgElement.id = 'slideshow-current-img';
+
+        // 双击放大/缩小功能
+        imgElement.addEventListener('dblclick', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            if (!panzoomInstance) return;
+
+            stopAutoPlay();
+
+            const transform = panzoomInstance.getTransform();
+
+            // 如果已经放大或移动了，恢复原状
+            if (transform.scale > 1.05 || transform.scale < 0.95) {
+                // 恢复到原始大小，以点击位置为锚点
+                panzoomInstance.zoomAbs(e.clientX, e.clientY, 1);
+            } else {
+                // 原地放大，以点击位置为锚点（点击位置的内容保持不动）
+                panzoomInstance.zoomAbs(e.clientX, e.clientY, 1.5);
+            }
+        });
+
         imgDisplay.appendChild(imgElement);
 
         // 创建计数器（右上角显示）
@@ -266,6 +301,12 @@
     function showCurrentImage() {
         if (!slideshowContainer || allImages.length === 0) return;
 
+        // 切换图片前销毁旧的 panzoom 实例
+        if (panzoomInstance) {
+            panzoomInstance.dispose();
+            panzoomInstance = null;
+        }
+
         // 确保索引在有效范围内
         if (currentImageIndex >= allImages.length) {
             currentImageIndex = allImages.length - 1;
@@ -275,8 +316,72 @@
         }
 
         const imgElement = document.getElementById('slideshow-current-img');
+        // 重置可能残留的 transform 和 panzoom 状态
+        imgElement.classList.remove('panzoom-active');
+        imgElement.style.transform = '';
+        imgElement.style.width = '';
+        imgElement.style.height = '';
+
+        // 图片加载完成后初始化 panzoom
+        imgElement.onload = function() {
+            initPanzoom(imgElement);
+        };
+
         imgElement.src = allImages[currentImageIndex];
         updateCounter();
+    }
+
+    // 初始化 panzoom 实例
+    function initPanzoom(imgElement) {
+        if (panzoomInstance) {
+            panzoomInstance.dispose();
+            panzoomInstance = null;
+        }
+
+        if (typeof panzoom !== 'function') return;
+
+        const container = imgElement.parentElement;
+        const containerRect = container.getBoundingClientRect();
+
+        // 使用图片原始尺寸计算适应屏幕的尺寸
+        const naturalWidth = imgElement.naturalWidth;
+        const naturalHeight = imgElement.naturalHeight;
+        const containerWidth = containerRect.width;
+        const containerHeight = containerRect.height;
+
+        // 计算缩放比例，使图片适应容器
+        const scaleX = containerWidth / naturalWidth;
+        const scaleY = containerHeight / naturalHeight;
+        const scale = Math.min(scaleX, scaleY, 1); // 不超过原始尺寸
+
+        const fitWidth = naturalWidth * scale;
+        const fitHeight = naturalHeight * scale;
+
+        // 计算居中位置
+        const initialX = (containerWidth - fitWidth) / 2;
+        const initialY = (containerHeight - fitHeight) / 2;
+
+        // 切换到 panzoom 模式，并锁定图片尺寸
+        imgElement.classList.add('panzoom-active');
+        imgElement.style.width = fitWidth + 'px';
+        imgElement.style.height = fitHeight + 'px';
+
+        // 先创建 panzoom 实例（此时图片在 0,0 位置）
+        panzoomInstance = panzoom(imgElement, {
+            maxZoom: 10,
+            minZoom: 0.5,
+            bounds: false,
+            boundsPadding: 0.1,
+            smoothScroll: false
+        });
+
+        // 然后用 moveTo 设置居中位置
+        panzoomInstance.moveTo(initialX, initialY);
+
+        // 监听缩放事件，滚轮缩放时暂停播放
+        panzoomInstance.on('zoom', function() {
+            stopAutoPlay();
+        });
     }
 
     function showNextImage() {
@@ -341,12 +446,22 @@
     function saveCurrentImage() {
         if (allImages.length === 0) return;
 
-        const link = document.createElement('a');
-        link.href = allImages[currentImageIndex];
-        link.download = `picflow_${currentImageIndex + 1}.jpg`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        const currentSrc = allImages[currentImageIndex];
+        const filename = `picflow_${Date.now()}.jpg`;
+
+        // 发送消息给 background script 下载图片
+        chrome.runtime.sendMessage({
+            action: 'DOWNLOAD_IMAGE',
+            url: currentSrc,
+            filename: filename
+        }, function(response) {
+            if (response && response.success) {
+                // 下载请求成功
+                console.log('Download started');
+            } else {
+                console.error('Download failed:', response ? response.error : 'Unknown error');
+            }
+        });
     }
 
     function handleKeyPress(event) {
@@ -402,6 +517,31 @@
             case 'Enter': // 回车键跳转到图片链接页面
                 event.preventDefault();
                 followCurrentImageLink();
+                break;
+            case 'Delete':
+            case 'Backspace': // 支持 Delete 和 Backspace
+                event.preventDefault();
+                if (allImages.length > 0) {
+                    const currentSrc = allImages[currentImageIndex];
+                    blacklist.add(currentSrc);
+                    // 保存黑名单
+                    chrome.storage.local.set({ picflowBlacklist: Array.from(blacklist) });
+
+                    // 从当前列表中移除
+                    allImages.splice(currentImageIndex, 1);
+                    imageSet.delete(currentSrc);
+                    // 不必删除 imageLinks 中的条目，它不影响逻辑
+
+                    if (allImages.length === 0) {
+                        stopSlideshow();
+                    } else {
+                        // 修正索引
+                        if (currentImageIndex >= allImages.length) {
+                            currentImageIndex = allImages.length - 1;
+                        }
+                        showCurrentImage();
+                    }
+                }
                 break;
         }
     }
