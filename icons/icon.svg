@@ -1,0 +1,53 @@
+<svg width="128" height="128" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- 酷炫的霓虹渐变 -->
+    <linearGradient id="coolGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#FF3CAC;stop-opacity:1" />
+      <stop offset="50%" style="stop-color:#784BA0;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#2B86C5;stop-opacity:1" />
+    </linearGradient>
+
+    <!-- 强烈的投影 -->
+    <filter id="deepShadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="4" />
+      <feOffset dx="2" dy="4" result="offsetblur" />
+      <feFlood flood-color="#000000" flood-opacity="0.3" />
+      <feComposite in2="offsetblur" operator="in" />
+      <feMerge>
+        <feMergeNode />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <!-- 播放按钮的内发光 -->
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="1" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 主背景 -->
+  <rect x="0" y="0" width="128" height="128" rx="32" fill="url(#coolGradient)" />
+
+  <!-- 装饰圆环（增加层次感） -->
+  <circle cx="100" cy="28" r="40" fill="white" fill-opacity="0.1" />
+  <circle cx="20" cy="100" r="30" fill="white" fill-opacity="0.05" />
+
+  <!-- 图标主体：动态卡片组 -->
+  <g transform="translate(64, 64)">
+    <!-- 后景卡片 -->
+    <rect x="-25" y="-35" width="50" height="50" rx="8" fill="white" fill-opacity="0.4" transform="rotate(-15)" />
+
+    <!-- 中景卡片 -->
+    <rect x="-25" y="-35" width="50" height="50" rx="8" fill="white" fill-opacity="0.7" transform="rotate(0)" />
+
+    <!-- 前景播放卡片 -->
+    <rect x="-25" y="-25" width="70" height="50" rx="10" fill="white" transform="translate(-10, 10)" filter="url(#deepShadow)" />
+
+    <!-- 播放按钮 -->
+    <path d="M -5 -5 L 18 10 L -5 25 Z" fill="url(#coolGradient)" transform="translate(-10, 0)" />
+  </g>
+</svg>
