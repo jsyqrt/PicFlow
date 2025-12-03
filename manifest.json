@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "网页图片幻灯片播放器",
+  "name": "PicFlow - Image Slideshow",
   "version": "1.0",
-  "description": "将当前网页图片转换为可播放的幻灯片",
+  "description": "Turn any webpage images into a beautiful slideshow. Press A to start!",
   "permissions": [
     "activeTab",
     "scripting",
