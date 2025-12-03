@@ -1,0 +1,73 @@
+#chrome-slideshow-container {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    width: 90vw !important;
+    max-width: 900px !important;
+    height: 80vh !important;
+    background-color: rgba(0, 0, 0, 0.9) !important;
+    border: 3px solid #4CAF50 !important;
+    border-radius: 15px !important;
+    z-index: 2147483647 !important; /* 最大z-index */
+    box-shadow: 0 0 50px rgba(0,0,0,0.7) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+}
+
+.slideshow-display {
+    flex: 1 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+}
+
+#slideshow-current-img {
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: contain !important;
+    transition: opacity 0.5s ease-in-out !important;
+}
+
+.slideshow-controls {
+    padding: 15px !important;
+    background-color: rgba(40, 40, 40, 0.95) !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 15px !important;
+    flex-wrap: wrap !important;
+    border-top: 1px solid #555 !important;
+}
+
+.slideshow-controls button {
+    padding: 10px 20px !important;
+    background-color: #4CAF50 !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 5px !important;
+    cursor: pointer !important;
+    font-size: 14px !important;
+    transition: background-color 0.2s !important;
+}
+
+.slideshow-controls button:hover {
+    background-color: #45a049 !important;
+}
+
+#playPauseBtn {
+    background-color: #008CBA !important;
+}
+
+#saveBtn {
+    background-color: #f44336 !important;
+}
+
+#counter {
+    color: #ddd !important;
+    font-size: 16px !important;
+    font-weight: bold !important;
+    margin-left: 20px !important;
+}
